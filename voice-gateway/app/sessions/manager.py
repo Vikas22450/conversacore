@@ -79,4 +79,7 @@ class SessionManager:
             llm_output_tokens=u.llm_output_tokens,
             tts_chars=u.tts_chars,
             cost_usd_estimate=round(cost_usd, 6),
+            avg_stt_latency_seconds=round(u.avg_stt_latency_seconds, 4),
+            avg_llm_latency_seconds=round(u.avg_llm_latency_seconds, 4),
+            avg_tts_latency_seconds=round(u.avg_tts_latency_seconds, 4),
         )

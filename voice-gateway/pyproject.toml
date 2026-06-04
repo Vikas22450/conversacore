@@ -11,7 +11,7 @@ dependencies = [
     "python-dotenv>=1.0.0",
     "prometheus-client>=0.19.0",
     "structlog>=24.1.0",
-    "pipecat-ai[websocket,deepgram,openai,cartesia]>=0.0.100",
+    "pipecat-ai[websocket,deepgram,google,cartesia]>=0.0.100",
 ]
 
 [project.optional-dependencies]

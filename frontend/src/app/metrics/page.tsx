@@ -14,14 +14,41 @@ interface MetricsData {
   sessionTeardowns: number;
   estimatedCostUsd: number;
   durationBuckets: { le: string; count: number }[];
+  // Per-stage TTFB latency (avg seconds = sum / count), one entry per processor.
+  ttfbStages: Record<string, { sum: number; count: number }>;
+}
+
+// Map a Pipecat processor name (e.g. "DeepgramSTTService#0") to a stage label.
+function stageOf(processor: string): "STT" | "LLM" | "TTS" | null {
+  if (processor.includes("STT")) return "STT";
+  if (processor.includes("LLM")) return "LLM";
+  if (processor.includes("TTS")) return "TTS";
+  return null;
 }
 
 function parsePrometheusText(text: string): Partial<MetricsData> {
-  const data: Partial<MetricsData> = { durationBuckets: [] };
+  const data: Partial<MetricsData> = { durationBuckets: [], ttfbStages: {} };
   const lines = text.split("\n");
 
   for (const line of lines) {
     if (line.startsWith("#") || !line.trim()) continue;
+
+    // Per-stage TTFB: accumulate sum/count by stage from each processor's series.
+    const ttfbMatch = line.match(
+      /processor_ttfb_seconds_(sum|count)\{processor="([^"]+)"\}\s+([\d.e+-]+)/
+    );
+    if (ttfbMatch) {
+      const [, kind, processor, vStr] = ttfbMatch;
+      const stage = stageOf(processor);
+      if (stage) {
+        const stages = data.ttfbStages ?? (data.ttfbStages = {});
+        const entry = stages[stage] ?? (stages[stage] = { sum: 0, count: 0 });
+        if (kind === "sum") entry.sum += parseFloat(vStr);
+        else entry.count += parseFloat(vStr);
+      }
+      continue;
+    }
+
     const match = line.match(/^(\w+(?:_\w+)*)(?:\{[^}]*\})?\s+([\d.e+-]+)/);
     if (!match) continue;
     const [, name, valueStr] = match;
@@ -110,6 +137,7 @@ export default function MetricsPage() {
           sessionTeardowns: parsed.sessionTeardowns ?? 0,
           estimatedCostUsd: parsed.estimatedCostUsd ?? 0,
           durationBuckets: parsed.durationBuckets ?? [],
+          ttfbStages: parsed.ttfbStages ?? {},
         });
       } catch (e) {
         setError(e instanceof Error ? e.message : "Failed to load metrics");
@@ -141,6 +169,12 @@ export default function MetricsPage() {
     data && data.sessionDurationCount > 0
       ? (data.sessionDurationSumSeconds / data.sessionDurationCount).toFixed(1)
       : "—";
+
+  const avgStageLatency = (stage: "STT" | "LLM" | "TTS"): string => {
+    const e = data?.ttfbStages?.[stage];
+    if (!e || e.count === 0) return "—";
+    return `${(e.sum / e.count).toFixed(3)}s`;
+  };
 
   return (
     <div
@@ -238,6 +272,21 @@ export default function MetricsPage() {
             label="Estimated cost"
             value={`$${(data?.estimatedCostUsd ?? 0).toFixed(4)}`}
             sub="USD total"
+          />
+          <MetricRow
+            label="Avg STT latency"
+            value={avgStageLatency("STT")}
+            sub="finalize TTFB"
+          />
+          <MetricRow
+            label="Avg LLM latency"
+            value={avgStageLatency("LLM")}
+            sub="time to first token"
+          />
+          <MetricRow
+            label="Avg TTS latency"
+            value={avgStageLatency("TTS")}
+            sub="first byte"
           />
         </div>
 

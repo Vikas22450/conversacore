@@ -24,3 +24,15 @@ estimated_cost_usd_total = Counter(
     "Estimated cost in USD",
     ["provider", "type"],
 )
+processor_ttfb_seconds = Histogram(
+    "processor_ttfb_seconds",
+    "Per-processor time-to-first-byte in seconds",
+    ["processor"],
+    buckets=[0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 5.0],
+)
+processor_processing_seconds = Histogram(
+    "processor_processing_seconds",
+    "Per-processor processing time in seconds",
+    ["processor"],
+    buckets=[0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 5.0],
+)
